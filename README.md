@@ -1,93 +1,138 @@
-# SUN1–DAPI overlap analysis pipeline
+# SUN1/DAPI Cellpose segmentation and overlap analysis
 
+Python workflow for segmenting single-channel SUN1 and DAPI images with Cellpose and quantifying DAPI overlap within SUN1-labelled objects.
 
+This pipeline was used after manual ROI definition of the first rows of germ cells after meiotic entry. The ROI was selected manually in Adobe Photoshop, channels were exported as individual `.tif` files, and each channel was then segmented separately in Python using Cellpose.
 
-## Getting started
+## Suggested script name
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Current file:
+`batch_segment_cellpose_4_measure_analyse_fig2.py`
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Suggested clearer name:
+`sun1_dapi_cellpose_overlap_pipeline.py`
 
-## Add your files
+Alternative shorter name:
+`sun1_dapi_overlap_analysis.py`
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+The first option is the most descriptive and is a better choice for a shared lab repository.
 
-```
-cd existing_repo
-git remote add origin https://git.maxperutzlabs.ac.at/verena_jantsch/sun1-dapi-overlap-analysis-pipeline.git
-git branch -M main
-git push -uf origin main
-```
+## What the script does
 
-## Integrate with your tools
+The script performs three main steps:
 
-* [Set up project integrations](https://git.maxperutzlabs.ac.at/verena_jantsch/sun1-dapi-overlap-analysis-pipeline/-/settings/integrations)
+1. **Segment single-channel images with Cellpose**
+   - Detects whether an input image is `dapi` or `sun1` from the filename.
+   - Applies channel-specific normalization and Cellpose parameters.
+   - Saves labelled masks as `.tif` and Cellpose-related segmentation data as `.npy`.
 
-## Collaborate with your team
+2. **Measure DAPI overlap within SUN1 objects**
+   - Matches each SUN1 segmentation file to the corresponding DAPI segmentation file.
+   - Measures, for each SUN1 object:
+     - SUN1 area
+     - DAPI overlap area
+     - DAPI overlap fraction
+     - solidity
+     - circularity
+     - eccentricity
+     - concavity index
+     - shape index
+     - shape class (`crescent` or `full`)
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+3. **Export results to CSV**
+   - Writes a CSV file containing per-object measurements.
+   - Adds a header with timestamp and segmentation parameters for reproducibility.
 
-## Test and Deploy
+## Expected input
 
-Use the built-in continuous integration in GitLab.
+The script expects single-channel image files in the input folder.
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+Supported file types:
+- `.tif`
+- `.png`
+- `.jpg`
 
-***
+Filenames must contain either `dapi` or `sun1` so the script can assign the correct segmentation parameters.
 
-# Editing this README
+The script also assumes that paired SUN1 and DAPI images can be matched through the filename, because during quantification it replaces `sun1` with `dapi` in the base name.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Outputs
 
-## Suggestions for a good README
+For each input image, the pipeline writes:
+- labelled mask image: `*_mask_<stain>.tif`
+- segmentation metadata: `*_mask_<stain>_seg.npy`
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+It also writes one summary table:
+- `sun1_dapi_measurements.csv`
 
-## Name
-Choose a self-explaining name for your project.
+## Main parameters currently hard-coded in the script
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+### DAPI
+- diameter: `35`
+- flow threshold: `0.1`
+- cell probability threshold: `2.0`
+- normalization percentiles: `[1, 99]`
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+### SUN1
+- diameter: `35`
+- flow threshold: `0.4`
+- cell probability threshold: `-1.0`
+- normalization percentiles: `[1, 99]`
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Filtering logic
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Only SUN1 objects are retained if:
+- they overlap DAPI
+- their DAPI overlap area is at least `30%` of the mean SUN1 object area in that image
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Objects with no overlap, or with very small overlap, are excluded before downstream quantification.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Dependencies
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+The script imports:
+- `numpy`
+- `pandas`
+- `scikit-image`
+- `cellpose`
+- `tqdm`
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+A working Python environment with Cellpose installed is required.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+## Important points before sharing in the lab GitLab
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Before uploading, it would be better to edit the script so that these values are not hard-coded:
+- `input_dir`
+- `output_dir`
+- `output_csv`
+- `gpu=True` inside the model definition
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+At the moment the script contains absolute local paths specific to one machine. For a shared repository, these should ideally be replaced by command-line arguments or a small configuration block that users can edit easily.
 
-## License
-For open source projects, say how it is licensed.
+Also note:
+- `use_gpu = True` is defined but not actually used, because the model is initialized with `gpu=True` directly.
+- the script assumes filename consistency between SUN1 and DAPI images
+- the workflow starts from manually prepared single-channel images, not from raw multichannel microscopy files
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Recommended repository contents
+
+A practical folder would contain:
+- `sun1_dapi_cellpose_overlap_pipeline.py`
+- `README.md`
+- one flattened workflow figure such as `pipeline_overview.png`
+- optionally the editable Photoshop file if the lab expects to modify the figure
+
+## Should the Photoshop file also be exported as PNG?
+
+Yes, most likely.
+
+A flattened `.png` is useful because:
+- everyone can open it immediately without Photoshop
+- it serves as a quick visual summary of the workflow
+- it makes the repository easier to understand at a glance
+- it is better suited for GitLab preview and web viewing
+
+My recommendation:
+- **upload the PNG for documentation**
+- **keep the Photoshop file only if future editing is realistically needed**
+
+If you want to keep the repository light and clean, the PNG is the more important file. The Photoshop file is optional.
