@@ -4,18 +4,6 @@ Python workflow for segmenting single-channel SUN1 and DAPI images with Cellpose
 
 This pipeline was used after manual ROI definition of the first rows of germ cells after meiotic entry. The ROI was selected manually in Adobe Photoshop, channels were exported as individual `.tif` files, and each channel was then segmented separately in Python using Cellpose.
 
-## Suggested script name
-
-Current file:
-`batch_segment_cellpose_4_measure_analyse_fig2.py`
-
-Suggested clearer name:
-`sun1_dapi_cellpose_overlap_pipeline.py`
-
-Alternative shorter name:
-`sun1_dapi_overlap_analysis.py`
-
-The first option is the most descriptive and is a better choice for a shared lab repository.
 
 ## What the script does
 
@@ -113,26 +101,3 @@ Also note:
 - the script assumes filename consistency between SUN1 and DAPI images
 - the workflow starts from manually prepared single-channel images, not from raw multichannel microscopy files
 
-## Recommended repository contents
-
-A practical folder would contain:
-- `sun1_dapi_cellpose_overlap_pipeline.py`
-- `README.md`
-- one flattened workflow figure such as `pipeline_overview.png`
-- optionally the editable Photoshop file if the lab expects to modify the figure
-
-## Should the Photoshop file also be exported as PNG?
-
-Yes, most likely.
-
-A flattened `.png` is useful because:
-- everyone can open it immediately without Photoshop
-- it serves as a quick visual summary of the workflow
-- it makes the repository easier to understand at a glance
-- it is better suited for GitLab preview and web viewing
-
-My recommendation:
-- **upload the PNG for documentation**
-- **keep the Photoshop file only if future editing is realistically needed**
-
-If you want to keep the repository light and clean, the PNG is the more important file. The Photoshop file is optional.
