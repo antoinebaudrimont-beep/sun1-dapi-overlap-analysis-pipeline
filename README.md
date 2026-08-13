@@ -4,6 +4,10 @@ Python workflow for segmenting single-channel SUN1 and DAPI images with Cellpose
 
 This pipeline was used after manual ROI definition of the first rows of germ cells after meiotic entry. The ROI was selected manually in Adobe Photoshop, channels were exported as individual `.tif` files, and each channel was then segmented separately in Python using Cellpose.
 
+## Workflow overview
+
+![SUN1/DAPI Cellpose segmentation and overlap-analysis workflow](sun1_dapi_overlap_pipeline_overview.png)
+
 
 ## What the script does
 
@@ -100,4 +104,3 @@ Also note:
 - `use_gpu = True` is defined but not actually used, because the model is initialized with `gpu=True` directly.
 - the script assumes filename consistency between SUN1 and DAPI images
 - the workflow starts from manually prepared single-channel images, not from raw multichannel microscopy files
-
