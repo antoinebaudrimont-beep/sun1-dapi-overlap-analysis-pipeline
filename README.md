@@ -1,117 +1,103 @@
-# SUN-1–DAPI overlap analysis
+# SUN1/DAPI Cellpose segmentation and overlap analysis
 
-This project segments paired SUN-1 and DAPI fluorescence images with Cellpose 4, measures the overlap of each retained SUN-1 object with the DAPI mask, and exports per-object overlap and shape measurements for downstream analysis.
+Python workflow for segmenting single-channel SUN1 and DAPI images with Cellpose and quantifying DAPI overlap within SUN1-labelled objects.
 
-![Workflow overview](sun1_dapi_overlap_pipeline_overview.png)
+This pipeline was used after manual ROI definition of the first rows of germ cells after meiotic entry. The ROI was selected manually in Adobe Photoshop, channels were exported as individual `.tif` files, and each channel was then segmented separately in Python using Cellpose.
 
-## Workflow
 
-1. Manually select the region of interest corresponding to the first ten germ-cell rows after meiotic entry.
-2. Split the DAPI and SUN-1 fluorescence channels and save them as separate TIFF images.
-3. Segment each channel independently with the Cellpose 4 super-generalist model, using channel-specific parameters that remain constant across samples.
-4. Match each SUN-1 segmentation with its corresponding DAPI segmentation.
-5. Exclude SUN-1 objects with no DAPI overlap or an overlap area smaller than 30% of the mean SUN-1 object area in that image.
-6. Measure SUN-1 area, DAPI-overlapping area, overlap fraction, and shape descriptors.
-7. Export the measurements to CSV for downstream statistical analysis and visualization, for example in GraphPad Prism.
+## What the script does
 
-The Python script implements steps 3–6 and the CSV export in step 7. ROI selection, channel splitting, downstream gating, statistical testing, and plotting are not performed by the script.
+The script performs three main steps:
 
-## Files
+1. **Segment single-channel images with Cellpose**
+   - Detects whether an input image is `dapi` or `sun1` from the filename.
+   - Applies channel-specific normalization and Cellpose parameters.
+   - Saves labelled masks as `.tif` and Cellpose-related segmentation data as `.npy`.
 
-- `sun1_dapi_cellpose_overlap_analysis.py`: segmentation and measurement script
-- `sun1_dapi_overlap_pipeline_overview.png`: flattened workflow figure exported from the original Photoshop document
-- `README.md`: workflow and usage documentation
+2. **Measure DAPI overlap within SUN1 objects**
+   - Matches each SUN1 segmentation file to the corresponding DAPI segmentation file.
+   - Measures, for each SUN1 object:
+     - SUN1 area
+     - DAPI overlap area
+     - DAPI overlap fraction
+     - solidity
+     - circularity
+     - eccentricity
+     - concavity index
+     - shape index
+     - shape class (`crescent` or `full`)
 
-## Input preparation and naming
+3. **Export results to CSV**
+   - Writes a CSV file containing per-object measurements.
+   - Adds a header with timestamp and segmentation parameters for reproducibility.
 
-Place the single-channel DAPI and SUN-1 images in one input directory. Supported filename extensions are lowercase `.tif`, `.png`, and `.jpg`.
+## Expected input
 
-The pairing logic requires the two files in a pair to have identical names except for the lowercase channel token `sun1` or `dapi`. For example:
+The script expects single-channel image files in the input folder.
 
-```text
-wildtype_01_sun1.tif
-wildtype_01_dapi.tif
-```
+Supported file types:
+- `.tif`
+- `.png`
+- `.jpg`
 
-The genotype is taken from the portion of the SUN-1 filename before the first underscore. In the example above, the recorded genotype is `wildtype`.
+Filenames must contain either `dapi` or `sun1` so the script can assign the correct segmentation parameters.
 
-Any input filename that does not contain `dapi` (case-insensitive) is processed with the SUN-1 segmentation parameters. However, successful channel pairing specifically depends on replacing lowercase `sun1` with `dapi` in the SUN-1 base name. Use the naming pattern above to avoid unmatched files.
-
-## Requirements
-
-- Python 3
-- Cellpose 4
-- NumPy
-- pandas
-- scikit-image
-- tqdm
-
-Install the required packages in an isolated environment appropriate for the workstation and GPU configuration. Cellpose GPU support additionally requires a compatible PyTorch/CUDA installation. CPU execution is available through `--cpu`.
-
-## Usage
-
-```bash
-python sun1_dapi_cellpose_overlap_analysis.py INPUT_DIRECTORY OUTPUT_DIRECTORY
-```
-
-Example:
-
-```bash
-python sun1_dapi_cellpose_overlap_analysis.py ./to_process ./segmented
-```
-
-To run without GPU acceleration:
-
-```bash
-python sun1_dapi_cellpose_overlap_analysis.py ./to_process ./segmented --cpu
-```
-
-To choose a different CSV filename:
-
-```bash
-python sun1_dapi_cellpose_overlap_analysis.py ./to_process ./segmented --output-csv measurements.csv
-```
-
-## Segmentation parameters
-
-Both channels use percentile normalization from the 1st to the 99th percentile and an expected object diameter of 35 pixels.
-
-| Channel | Flow threshold | Cell-probability threshold |
-| --- | ---: | ---: |
-| DAPI | 0.2 | 3.0 |
-| SUN-1 | 0.4 | -1.0 |
-
-The script saves the parameters in each segmentation `.npy` file and writes them as comment lines at the beginning of the results CSV.
+The script also assumes that paired SUN1 and DAPI images can be matched through the filename, because during quantification it replaces `sun1` with `dapi` in the base name.
 
 ## Outputs
 
-For each input image, the output directory receives:
+For each input image, the pipeline writes:
+- labelled mask image: `*_mask_<stain>.tif`
+- segmentation metadata: `*_mask_<stain>_seg.npy`
 
-- a labeled 16-bit TIFF mask: `<image_id>_mask_<channel>.tif`
-- a NumPy segmentation record containing the mask, flow output, parameters, and source filename: `<image_id>_mask_<channel>_seg.npy`
+It also writes one summary table:
+- `sun1_dapi_measurements.csv`
 
-The default summary file is `sun1_dapi_measurements.csv`. Each retained SUN-1 object contributes one row with:
+## Main parameters currently hard-coded in the script
 
-- genotype and image identifier
-- SUN-1 label and area
-- DAPI-overlap area and DAPI-overlap fraction (`DAPI-overlap area / SUN-1 area`)
-- solidity, circularity, eccentricity, concavity index, and a combined shape index
-- shape class: `crescent` when `1 - solidity > 0.15`; otherwise `full`
+### DAPI
+- diameter: `35`
+- flow threshold: `0.1`
+- cell probability threshold: `2.0`
+- normalization percentiles: `[1, 99]`
 
-## Filtering details
+### SUN1
+- diameter: `35`
+- flow threshold: `0.4`
+- cell probability threshold: `-1.0`
+- normalization percentiles: `[1, 99]`
 
-The implemented filters retain a SUN-1 object only when:
+## Filtering logic
 
-```text
-DAPI-overlap area > 0
-and
-DAPI-overlap area >= 0.3 × mean SUN-1 object area in the same image
-```
+Only SUN1 objects are retained if:
+- they overlap DAPI
+- their DAPI overlap area is at least `30%` of the mean SUN1 object area in that image
 
-This second rule uses the mean SUN-1 area for the image; it is not a direct `DAPI-overlap fraction >= 0.3` filter. The overlap fraction is calculated and exported but is not itself used for filtering.
+Objects with no overlap, or with very small overlap, are excluded before downstream quantification.
 
-## Reproducibility notes
+## Dependencies
 
-- The cleaned script replaces the original workstation-specific input and output paths with command-line arguments.
-- The segmentation parameters, measurements, filtering rules, and shape classification are unchanged from the supplied analysis script.
-- Do not overwrite or discard the original images, manually prepared channel files, or editable Photoshop workflow document; keep them with the primary-data archive.
+The script imports:
+- `numpy`
+- `pandas`
+- `scikit-image`
+- `cellpose`
+- `tqdm`
+
+A working Python environment with Cellpose installed is required.
+
+## Important points before sharing in the lab GitLab
+
+Before uploading, it would be better to edit the script so that these values are not hard-coded:
+- `input_dir`
+- `output_dir`
+- `output_csv`
+- `gpu=True` inside the model definition
+
+At the moment the script contains absolute local paths specific to one machine. For a shared repository, these should ideally be replaced by command-line arguments or a small configuration block that users can edit easily.
+
+Also note:
+- `use_gpu = True` is defined but not actually used, because the model is initialized with `gpu=True` directly.
+- the script assumes filename consistency between SUN1 and DAPI images
+- the workflow starts from manually prepared single-channel images, not from raw multichannel microscopy files
+
